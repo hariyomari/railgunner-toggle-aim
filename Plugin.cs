@@ -21,6 +21,7 @@ public sealed class Plugin : BaseUnityPlugin
     private static readonly ConditionalWeakTable<InputBankTest, ScopeInput> Inputs = new();
     private static ConfigEntry<bool> enabledSetting { get; set; }
     private static ConfigEntry<bool> allowSprint { get; set; }
+    private static ConfigEntry<bool> autoUnscope { get; set; }
     private Harmony harmony;
 
     private void Awake()
@@ -29,13 +30,14 @@ public sealed class Plugin : BaseUnityPlugin
             "Tap Secondary to toggle aim. Turn this off to hold Secondary instead (original behaviour).");
         allowSprint = Config.Bind("Controls", "Allow sprinting while aiming", true,
             "Sprinting cancels your aim by default, so when this is off, you can't sprint while scoped.");
+        autoUnscope = Config.Bind("Controls", "Automatically unscope when empty", false,
+            "Scope out after the last M99 shot so you can reload. This doesn't affect the HH44.");
 
+        var toggleOptions = new CheckBoxConfig { checkIfDisabled = () => !enabledSetting.Value };
         ModSettingsManager.SetModDescription("Tap Secondary to scope in or out.");
         ModSettingsManager.AddOption(new CheckBoxOption(enabledSetting));
-        ModSettingsManager.AddOption(new CheckBoxOption(allowSprint, new CheckBoxConfig
-        {
-            checkIfDisabled = () => !enabledSetting.Value
-        }));
+        ModSettingsManager.AddOption(new CheckBoxOption(allowSprint, toggleOptions));
+        ModSettingsManager.AddOption(new CheckBoxOption(autoUnscope, toggleOptions));
 
         harmony = Harmony.CreateAndPatchAll(typeof(Plugin), Id);
     }
@@ -81,9 +83,11 @@ public sealed class Plugin : BaseUnityPlugin
         // a quick tap can end while the scope is still queued
         bool scoping = machine.state is BaseWindUp or BaseActive
             || (machine.HasPendingState() && machine.IsInMainState());
+        bool closeScope = machine.state is BaseWindDown
+            || (autoUnscope.Value && machine.state is ActiveScopeHeavy && secondary.stock == 0);
 
         Inputs.GetOrCreateValue(___bodyInputs).Apply(ref ___bodyInputs.skill2, ref ___bodyInputs.sprint,
-            scoping, machine.state is BaseWindDown, allowSprint.Value);
+            scoping, closeScope, allowSprint.Value);
     }
 }
 
@@ -92,14 +96,14 @@ internal sealed class ScopeInput
     private bool wasHeld;
 
     public void Apply(ref InputBankTest.ButtonState secondary, ref InputBankTest.ButtonState sprint,
-        bool scoping, bool windingDown, bool allowSprint)
+        bool scoping, bool closeScope, bool allowSprint)
     {
         // wasDown includes our changes, so track the button separately
         bool pressed = secondary.down && !wasHeld;
         wasHeld = secondary.down;
 
         // don't reopen the scope after an interruption
-        secondary.down = scoping ? secondary.wasDown && !pressed : pressed && !windingDown;
+        secondary.down = !closeScope && (scoping ? secondary.wasDown && !pressed : pressed);
         secondary.hasPressBeenClaimed = scoping && secondary.down;
 
         // BaseActive already closes the scope when a sprint starts
