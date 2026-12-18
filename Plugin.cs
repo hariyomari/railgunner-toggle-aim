@@ -12,7 +12,7 @@ using UnityEngine;
 
 namespace RailgunnerToggleAim;
 
-[BepInPlugin(Id, "Railgunner Toggle Aim", "1.0.0")]
+[BepInPlugin(Id, "Railgunner Toggle Aim", "1.0.1")]
 [BepInDependency(RiskOfOptions.PluginInfo.PLUGIN_GUID)]
 [HarmonyPatch(typeof(PlayerCharacterMasterController), "PollButtonInput")]
 public sealed class Plugin : BaseUnityPlugin

@@ -1,7 +1,7 @@
 {
   "name": "RailgunnerToggleAim",
   "author": "hariyomari",
-  "version_number": "1.0.0",
+  "version_number": "1.0.1",
   "website_url": "https://github.com/hariyomari/railgunner-toggle-aim",
   "description": "Allows you to toggle your aim with Railgunner in Risk of Rain 2.",
   "dependencies": [
